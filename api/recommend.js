@@ -29,6 +29,9 @@ const MAX_DISLIKES = 30
 // ANTHROPIC_API_KEY 則只能放在伺服器端，絕對不要加 VITE_ 前綴。
 const env = (name) => process.env[name] || process.env[`VITE_${name}`] || ''
 
+/** 使用者中途斷線（關閉分頁、取消請求）；不是伺服器的錯，不退還次數 */
+class ClientDisconnectedError extends Error {}
+
 function json(body, status = 200) {
   return Response.json(body, { status })
 }
@@ -138,9 +141,14 @@ export async function POST(request) {
   const encoder = new TextEncoder()
 
   // 以 NDJSON 串流回傳（每行一個 JSON 事件），讓前端逐步顯示進度、開場白與每一部推薦
+  let disconnected = false
   const stream = new ReadableStream({
     async start(controller) {
-      const emit = (event) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+      // 斷線後丟出錯誤讓流程停下來，進行中的 AI 串流也會跟著中止，不再花費 token
+      const emit = (event) => {
+        if (disconnected) throw new ClientDisconnectedError()
+        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+      }
       try {
         emit({ type: 'usage', usage })
         const anthropic = new Anthropic()
@@ -164,6 +172,8 @@ export async function POST(request) {
         )
         emit({ type: 'done', ...result, plan })
       } catch (error) {
+        // 斷線照常計算次數，否則收到結果後再斷線就能無限使用
+        if (disconnected) return
         // 伺服器、TMDB 或 AI 服務端的失敗不算使用者的次數；找不到片、AI 拒答（4xx）照常計算
         if (!(error instanceof RecommendError) || error.status >= 500) {
           try {
@@ -173,10 +183,14 @@ export async function POST(request) {
             console.error('退還 AI 推薦次數失敗：', refundError)
           }
         }
-        emit({ type: 'error', error: toErrorMessage(error) })
+        // 退還次數期間也可能斷線
+        if (!disconnected) emit({ type: 'error', error: toErrorMessage(error) })
       } finally {
-        controller.close()
+        if (!disconnected) controller.close()
       }
+    },
+    cancel() {
+      disconnected = true
     },
   })
 

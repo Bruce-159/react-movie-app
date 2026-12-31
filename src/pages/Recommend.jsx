@@ -432,20 +432,22 @@ function UsageNote({ usage }) {
   if (usage.unlimited) {
     return <span className="text-xs text-zinc-500">你的帳號不限使用次數</span>
   }
+  const trial = usage.guest || usage.unverified
   if (usage.remaining === 0) {
+    const upgradeHint = `${usage.guest ? '登入' : '完成信箱驗證'}後每天可以用 ${AI_DAILY_LIMIT} 次。`
     return (
       <span className="text-xs text-amber-300" role="status">
-        {usage.guest
+        {trial
           ? usage.poolExhausted
-            ? `今天的訪客試用名額已經用完了，登入後每天可以用 ${AI_DAILY_LIMIT} 次。`
-            : `訪客今天的 ${usage.limit} 次試用已經用完了，登入後每天可以用 ${AI_DAILY_LIMIT} 次。`
+            ? `今天的試用名額已經用完了，${upgradeHint}`
+            : `今天的 ${usage.limit} 次試用已經用完了，${upgradeHint}`
           : `今天的 ${usage.limit} 次 AI 推薦已經用完了，台灣時間午夜會重置。`}
       </span>
     )
   }
   return (
     <span className="text-xs text-zinc-500">
-      {usage.guest ? '訪客今天還可以試用 ' : '今天還可以用 '}
+      {trial ? '今天還可以試用 ' : '今天還可以用 '}
       <span className="font-medium text-zinc-300">{usage.remaining}</span>／{usage.limit} 次
     </span>
   )
@@ -465,6 +467,24 @@ function GuestBanner() {
         className="shrink-0 rounded-full px-4 py-1.5 text-sm font-medium text-violet-100 ring-1 ring-violet-300/40 transition hover:bg-violet-500/20"
       >
         登入
+      </Link>
+    </div>
+  )
+}
+
+/** Email 未驗證時額度與訪客相同，引導去「我的電影」頁完成驗證 */
+function UnverifiedBanner() {
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-5 py-3">
+      <p className="m-0 text-sm text-amber-100">
+        <span className="mr-2 font-semibold">信箱尚未驗證</span>
+        目前每天可試用 {AI_GUEST_DAILY_LIMIT} 次，完成驗證後每天 {AI_DAILY_LIMIT} 次。
+      </p>
+      <Link
+        to="/favorites"
+        className="shrink-0 rounded-full px-4 py-1.5 text-sm font-medium text-amber-100 ring-1 ring-amber-500/40 transition hover:bg-amber-500/20"
+      >
+        前往驗證
       </Link>
     </div>
   )
@@ -731,6 +751,7 @@ function RecommendPanel({ user, isGuest, liked, watchlist }) {
   return (
     <>
       {isGuest && <GuestBanner />}
+      {usage?.unverified && <UnverifiedBanner />}
       <AskForm
         isGuest={isGuest}
         liked={liked}

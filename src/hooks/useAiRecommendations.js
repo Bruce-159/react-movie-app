@@ -33,6 +33,15 @@ function writeCache(uid, session) {
   }
 }
 
+/**
+ * 取得呼叫後端用的 ID token。剛驗證完信箱時，快取的 token 仍寫著「未驗證」（最長一小時），
+ * 後端會繼續套用較少的額度，所以這時強制換新的。
+ */
+async function getFreshIdToken(user) {
+  const { token, claims } = await user.getIdTokenResult()
+  return user.emailVerified && !claims.email_verified ? user.getIdToken(true) : token
+}
+
 /** Firestore 清單項目 → API 需要的最小欄位 */
 function toApiItem(item) {
   return { movieId: item.movieId ?? Number(item.id), title: item.title }
@@ -55,7 +64,7 @@ export function useAiRecommendations(user, { liked, watchlist }) {
   const [progress, setProgress] = useState(null)
   /** 同一時間只允許一個請求；按鈕停用要等下一次渲染，連點時靠這個擋住 */
   const inFlight = useRef(false)
-  /** 今天的用量：{ unlimited, used, limit, remaining }；還沒查到時為 null */
+  /** 今天的用量：{ unlimited, guest, unverified, used, limit, remaining }；還沒查到時為 null */
   const [usage, setUsage] = useState(null)
 
   // 進頁面時查一次今天還剩幾次
@@ -64,7 +73,7 @@ export function useAiRecommendations(user, { liked, watchlist }) {
     let cancelled = false
     ;(async () => {
       try {
-        const token = await user.getIdToken()
+        const token = await getFreshIdToken(user)
         const res = await fetch('/api/recommend', { headers: { Authorization: `Bearer ${token}` } })
         if (res.ok && !cancelled) setUsage(await res.json())
       } catch {
@@ -155,7 +164,7 @@ export function useAiRecommendations(user, { liked, watchlist }) {
       }
 
       try {
-        const token = await user.getIdToken()
+        const token = await getFreshIdToken(user)
         const res = await fetch('/api/recommend', {
           method: 'POST',
           headers: {

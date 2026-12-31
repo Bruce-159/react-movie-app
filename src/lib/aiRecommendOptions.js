@@ -3,11 +3,11 @@ import { GENRES } from '../utils/discoverHelpers.js'
 
 /** 每批推薦的電影數 */
 export const AI_PICK_COUNT = 12
-/** 每個帳號每天可呼叫 AI 推薦的次數（台灣時間午夜重置）；AI_UNLIMITED_EMAILS 內的帳號不受限 */
+/** 每個 Email 已驗證的帳號每天可呼叫 AI 推薦的次數（台灣時間午夜重置）；AI_UNLIMITED_EMAILS 內的帳號不受限 */
 export const AI_DAILY_LIMIT = 20
-/** 免登入試用（Firebase 匿名登入）的訪客：每人每天幾次 */
+/** 免登入試用（Firebase 匿名登入）的訪客與 Email 未驗證的帳號：每人每天幾次 */
 export const AI_GUEST_DAILY_LIMIT = 3
-/** 所有訪客加起來每天最多幾次；匿名帳號可以無限建立，靠這個把訪客的總花費封頂 */
+/** 所有訪客與未驗證帳號加起來每天最多幾次；這兩種帳號可以無限建立，靠這個把總花費封頂 */
 export const AI_GUEST_DAILY_POOL = 100
 /** 類別、主題各最多可選幾個（選太多會篩不出片） */
 export const AI_MAX_GENRES = 3
